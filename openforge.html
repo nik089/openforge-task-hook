@@ -194,7 +194,7 @@
 
 <script>
 /* ---------- Config (same as Python script) ---------- */
-const DEFAULT_USER = "";
+const DEFAULT_USER = "";   // credentials live only in openforge_server.py (USERNAME / PASSWORD)
 const DEFAULT_PASS = "";
 const ASSIGNED_BY = "shivtrivedi";
 const ASSIGNED_BY_NAME = "Shiv Trivedi";
@@ -421,22 +421,26 @@ function showLogin(text) {
   $("loginBtn").focus();
 }
 async function loadDefaults() {
-  if (store.get("of_logged_out") === "1") { hideLoader(); return showLogin(); }
+  store.del("of_logged_out");   // old versions kept this forever and blocked auto login
+  // after Logout only this tab shows the login page; a new tab / server restart logs in again
+  if (sessionStorage.getItem("of_logged_out") === "1") { hideLoader(); return showLogin(); }
   try {
     const saved = JSON.parse(store.get("of_creds") || "null");
     let res;
     try { res = JSON.parse(sessionStorage.getItem("of_token") || "null"); sessionStorage.removeItem("of_token"); } catch {}
     if (res?.token) return await enterApp(res);
+    // 1) USERNAME / PASSWORD set in openforge_server.py -> auto login
+    const r = await fetch(API_BASE + "/auto-login");
+    const auto = await r.json().catch(() => null);
+    if (r.ok && auto?.token) return await enterApp(auto);
+    const configured = r.status !== 404;            // 404 = no credentials in server file
+    // 2) last login saved on this page
     if (saved?.u) res = await api("POST", "/tokens", { username: saved.u, password: saved.p }).catch(() => null);
-    if (!res?.token) {
-      const r = await fetch(API_BASE + "/auto-login");
-      res = await r.json().catch(() => null);
-      if (!r.ok) res = null;
-    }
-    if (!res?.token) throw new Error();
-    await enterApp(res);
+    if (res?.token) return await enterApp(res);
+    // 3) nothing worked -> login page
+    showLogin(configured ? "Auto login failed. Check USERNAME/PASSWORD in openforge_server.py, or log in here." : "");
   } catch {
-    showLogin("Auto login failed. Log in here (or check USERNAME/PASSWORD in openforge_server.py).");
+    showLogin("Can't reach openforge_server.py. Run: python openforge_server.py");
   } finally { hideLoader(); }
 }
 async function enterApp(res) {
@@ -454,7 +458,7 @@ async function enterApp(res) {
 }
 // Logout / switch user = full page reset, so no request or data from the old session survives
 $("logoutBtn").onclick = async () => {
-  store.set("of_logged_out", "1"); store.del("of_creds");
+  sessionStorage.setItem("of_logged_out", "1"); store.del("of_creds");
   $("app").classList.add("hidden"); $("who").textContent = "Logging out...";
   // end the session on OpenForge too (token can't be used again), max 2s wait
   if (auth.token) {
@@ -475,7 +479,7 @@ $("loginForm").onsubmit = async (e) => {
     const res = await api("POST", "/tokens", { username: $("user").value.trim(), password: $("pass").value });
     if (!res?.token) throw new Error("Login failed");
     store.set("of_creds", JSON.stringify({ u: $("user").value.trim(), p: $("pass").value }));
-    store.del("of_logged_out");
+    sessionStorage.removeItem("of_logged_out");
     sessionStorage.setItem("of_token", JSON.stringify(res));   // reuse this login after the reset
     location.reload();
     return;
