@@ -187,6 +187,8 @@
     <input type="date" class="t-end">
     <label>Assigned By</label>
     <div class="t-by"></div>
+    <label>Assigned To</label>
+    <div class="t-to"></div>
   </div>
 </template>
 
@@ -201,6 +203,8 @@ const ASSIGNERS = [
   { username: "shivtrivedi", name: "Shiv Trivedi" },
   { username: "ajeetvishen", name: "Ajeet K" },
 ];
+// Shown first in the Assigned By dropdown (username or part of name). First = default.
+const PINNED_ASSIGNERS = ["shivtrivedi", "ajeetvishen", "harsh"];
 const TRACKER_NAME = "service tracker";
 const FIXED = { priority: "Medium", status: "In Progress", category: "Tech/ Dev Tasks", complexity: "Intermediate" };
 const COMPLEXITY_PREFER = ["Intermediate", "Medium"];
@@ -296,13 +300,27 @@ const userLabel = (u) => {
   const name = u.real_name || u.display_name || u.label || u.username || String(u.id);
   return u.username && !name.includes(`(${u.username})`) ? `${name} (${u.username})` : name;
 };
-function userPicker(host, { multi = false, initial = [] } = {}) {
+// OpenForge dropdown options of a user field -> {id, username, real_name}
+const userOpts = (f) => options(f).map((v) => {
+  const r = v.user_reference || {}, m = /\(([^)]+)\)\s*$/.exec(v.label || "");
+  return { id: v.id, username: r.username || v.username || (m ? m[1] : ""),
+           real_name: r.real_name || r.display_name || String(v.label || "").replace(/\s*\([^)]*\)\s*$/, "") };
+});
+const pinRank = (u) => {
+  const n = userLabel(u).toLowerCase(), i = PINNED_ASSIGNERS.findIndex((p) => (u.username || "").toLowerCase() === p || n.includes(p));
+  return i < 0 ? 99 : i;
+};
+async function defaultAssigner(f) {
+  const o = userOpts(f).filter((u) => pinRank(u) === 0)[0];
+  return o || findUser(PINNED_ASSIGNERS[0]).catch(() => null);
+}
+function userPicker(host, { multi = false, initial = [], source = null } = {}) {
   host.innerHTML = "";
   const box = document.createElement("div"); box.className = "up";
   const input = document.createElement("input"); input.placeholder = "Type name or username to search...";
   const list = document.createElement("div"); list.className = "ulist hidden";
   box.append(input, list); host.appendChild(box);
-  let sel = initial.map((u) => ({ id: u.id, label: userLabel(u) }));
+  let sel = initial.map((u) => ({ id: u.id, label: userLabel(u), username: u.username }));
   let timer, results = [], active = -1;
   function render() {
     box.querySelectorAll(".uchip").forEach((c) => c.remove());
@@ -315,7 +333,7 @@ function userPicker(host, { multi = false, initial = [] } = {}) {
     input.placeholder = sel.length && !multi ? "Type to change..." : "Type name or username to search...";
   }
   function pick(u) {
-    const item = { id: u.id, label: userLabel(u) };
+    const item = { id: u.id, label: userLabel(u), username: u.username };
     sel = multi ? (sel.some((x) => x.id === u.id) ? sel : [...sel, item]) : [item];
     input.value = ""; list.classList.add("hidden"); render();
   }
@@ -329,9 +347,18 @@ function userPicker(host, { multi = false, initial = [] } = {}) {
     });
     list.classList.remove("hidden");
   }
+  const src = () => { const x = typeof source === "function" ? source() : source; return x && x.length ? x : null; };
+  function localSearch(q) {
+    const k = q.toLowerCase();
+    results = src().filter((u) => !k || userLabel(u).toLowerCase().includes(k))
+      .sort((a, b) => pinRank(a) - pinRank(b) || userLabel(a).localeCompare(userLabel(b))).slice(0, 50);
+    active = results.length ? 0 : -1; showList();
+  }
+  input.onfocus = () => { if (src()) localSearch(input.value.trim()); };   // open like a dropdown
   input.oninput = () => {
     clearTimeout(timer);
     const q = input.value.trim();
+    if (src()) return localSearch(q);
     if (q.length < 2) return list.classList.add("hidden");
     timer = setTimeout(async () => {
       try { results = (await api("GET", "/users?" + new URLSearchParams({ query: q, limit: 8 }))) || []; }
@@ -350,9 +377,9 @@ function userPicker(host, { multi = false, initial = [] } = {}) {
     } else if (e.key === "Escape") list.classList.add("hidden");
   };
   input.onblur = () => setTimeout(() => list.classList.add("hidden"), 150);
-  box.onclick = (e) => { if (e.target === box) input.focus(); };
+  box.onclick = (e) => { if (e.target === box) { input.focus(); if (src()) localSearch(input.value.trim()); } };
   render();
-  return { ids: () => sel.map((u) => u.id), users: () => sel.slice(), set(u) { sel = u.map((x) => ({ id: x.id, label: userLabel(x) })); render(); } };
+  return { ids: () => sel.map((u) => u.id), users: () => sel.slice(), empty: () => !sel.length, set(u) { sel = u.filter(Boolean).map((x) => ({ id: x.id, label: userLabel(x), username: x.username })); render(); } };
 }
 
 /* ---------- Assigned By: fixed choice chips (single select) ---------- */
@@ -487,7 +514,7 @@ async function selectProject(id) {
     tsFields = tsTracker ? (await api("GET", `/trackers/${tsTracker.id}`)).fields : [];
     $("createTitle").textContent = `${p.label} › ${tracker.label}`;
     $("fixedChips").innerHTML = [
-      `Assigned to: ${me.real_name || me.username}`, `Priority: ${FIXED.priority}`, `Status: ${FIXED.status}`,
+      `Priority: ${FIXED.priority}`, `Status: ${FIXED.status}`,
       `Category: ${FIXED.category}`, `Complexity: ${FIXED.complexity}`, `Start dates: ${today()}`,
       tsTracker ? `+ Timesheet entry in ${tsTracker.label} (linked)` : `Timesheet tracker not found`,
     ].map((t) => `<span class="chip">${t}</span>`).join("");
@@ -499,7 +526,13 @@ async function selectProject(id) {
 /* ---------- Task rows ---------- */
 function addTask() {
   const node = $("taskTpl").content.firstElementChild.cloneNode(true);
-  node._by = assignerChips(node.querySelector(".t-by"));
+  node._by = userPicker(node.querySelector(".t-by"), { source: () => userOpts(findField("assigned by")) });
+  node._to = userPicker(node.querySelector(".t-to"), { multi: true, source: () => userOpts(findField("assigned to")) });
+  // defaults once OpenForge data is ready: By = Shiv Trivedi, To = me
+  waitReady().then(async () => {
+    if (node._by.empty()) node._by.set([await defaultAssigner(findField("assigned by"))]);
+    if (node._to.empty() && me) node._to.set([{ id: me.id, real_name: me.real_name, username: me.username }]);
+  });
   node.querySelector(".t-end").value = today();   // default today, editable
   node.querySelector(".rm").onclick = () => { node.remove(); renumber(); };
   $("tasks").appendChild(node); renumber();
@@ -515,7 +548,9 @@ function renumber() {
 $("addTask").onclick = addTask;
 
 /* ---------- Timesheet entry (Technical Project), linked to the task ---------- */
-async function createTimesheet(taskId, title, desc, byUsername, endDate) {
+async function createTimesheet(taskId, title, desc, byUser, endDate, toUsers) {
+  if (typeof byUser === "string") byUser = { username: byUser };
+  toUsers = toUsers?.length ? toUsers : [{ id: me.id, username: me.username }];
   if (!tsTracker) throw new Error("Technical Project tracker not found");
   const d = today();
   const ff = (pre) => tsFields.find((x) => (x.label || "").toLowerCase().startsWith(pre));
@@ -531,9 +566,13 @@ async function createTimesheet(taskId, title, desc, byUsername, endDate) {
 
   // people: option labels are usernames
   const byF = ff("assigned by"), toF = ff("assigned to");
-  const byOpt = optByLabel(byF, byUsername), toOpt = optByLabel(toF, me.username);
-  if (byF) put(byF, { bind_value_ids: [byOpt ? byOpt.id : (await findUser(byUsername)).id] });
-  if (toF) put(toF, { bind_value_ids: [toOpt ? toOpt.id : me.id] });
+  const byOpt = optByLabel(byF, byUser.username);
+  if (byF) put(byF, { bind_value_ids: [byOpt ? byOpt.id : byUser.id ?? (await findUser(byUser.username)).id] });
+  if (toF) {
+    const ids = [];
+    for (const u of toUsers) { const o = optByLabel(toF, u.username); ids.push(o ? o.id : u.id ?? (await findUser(u.username)).id); }
+    put(toF, { bind_value_ids: toF.type === "msb" ? ids : ids.slice(0, 1) });   // single-select field: first person
+  }
 
   // fixed dropdown / text values
   for (const [pre, want] of Object.entries(TIMESHEET)) {
@@ -693,7 +732,7 @@ async function _loadLinksList() {
         const a = list.find((x) => String(x.id) === b.dataset.mk);
         const v = fDesc && (a.values || []).find((x) => x.field_id === fDesc.field_id);
         const byV = (a.values || []).find((x) => (x.label || "").toLowerCase().startsWith("assigned by"));
-        const byUser = byV?.values?.[0]?.username || ASSIGNERS[0].username;
+        const byUser = byV?.values?.[0]?.username || PINNED_ASSIGNERS[0];
         await createTimesheet(a.id, a.title, (v && textOf(v).content) || a.title, byUser);
       } catch (err) { b.textContent = "Failed: " + err.message; return; }
       linksLoading = false; loadLinksList();
@@ -735,12 +774,13 @@ $("createForm").onsubmit = async (e) => {
       const endDate = row.querySelector(".t-end").value || d;
       if (!name) continue;
       try {
-        const by = await row._by.user();
+        const by = row._by.users()[0], toIds = row._to.ids();
         if (!by) throw new Error("Select Assigned By");
+        if (!toIds.length) throw new Error("Select Assigned To");
         const vals = [{ field_id: f.sum.field_id, value: name }];
         if (f.desc && desc) vals.push({ field_id: f.desc.field_id, value: { content: desc, format: "text" } });
         if (f.by) vals.push({ field_id: f.by.field_id, bind_value_ids: [by.id] });
-        if (f.to) vals.push({ field_id: f.to.field_id, bind_value_ids: [me.id] });
+        if (f.to) vals.push({ field_id: f.to.field_id, bind_value_ids: toIds });
         for (const x of [f.pstart, f.astart]) if (x) vals.push({ field_id: x.field_id, value: d });
         if (f.aend) vals.push({ field_id: f.aend.field_id, value: endDate });
         for (const [x, kw] of [[f.prio, [FIXED.priority]], [f.status, ["progress"]], [f.cat, [FIXED.category]], [f.cx, COMPLEXITY_PREFER]]) {
@@ -758,7 +798,7 @@ $("createForm").onsubmit = async (e) => {
         const art = await api("POST", "/artifacts", { tracker: { id: tracker.id }, values: vals });
         let line = `✔ Task <a href="${BASE}/plugins/tracker/?aid=${art.id}" target="_blank">#${art.id}</a> ${esc(name)} (By: ${esc(by.label)})`;
         try {
-          const ts = await createTimesheet(art.id, name, desc, row._by.get(), endDate);
+          const ts = await createTimesheet(art.id, name, desc, by, endDate, row._to.users());
           line += ` → Timesheet <a href="${BASE}/plugins/tracker/?aid=${ts.id}" target="_blank">#${ts.id}</a>`;
           try {
             const { refs } = await getCrossRefs(art.id);
@@ -922,24 +962,13 @@ $("loadForm").onsubmit = async (e) => {
           input.insertAdjacentHTML("beforeend", `<option value="${cur.id}">${esc(cur.label || cur.id)}</option>`);
         }
         input.value = orig = curIds[0] || "";
-      } else if (label === "Assigned By") {
-        input = document.createElement("div");
-        const cur = (v?.values || [])[0];
-        const curKey = cur ? String(userKey(cur)).toLowerCase() : "";
-        const known = ASSIGNERS.find((a) => a.username === curKey);
-        const other = cur && !known
-          ? { username: curKey || String(cur.id), id: cur.id,
-              name: String(cur.real_name || cur.display_name || cur.label || curKey).replace(/\s*\([^)]*\)\s*$/, "") }
-          : null;
-        extra.chips = assignerChips(input, known ? known.username : other ? other.username : null, other);
-        orig = known ? known.username : other ? other.username : "";
-        kind = "by";
       } else {
         input = document.createElement("div");
         wrap.appendChild(input);
-        const cur = (v?.values || []).map((x) => ({ id: x.id, display_name: x.display_name || x.label, username: x.username }));
-        extra.picker = userPicker(input, { multi: label === "Assigned to", initial: cur });
+        const cur = (v?.values || []).map((x) => ({ id: x.id, display_name: x.display_name || x.label, username: x.username || userKey(x) }));
+        extra.picker = userPicker(input, { multi: label === "Assigned to" || f.type === "msb", initial: cur, source: () => userOpts(f) });
         orig = cur.map((x) => x.id).sort().join(",");
+        if (!cur.length && label === "Assigned By") defaultAssigner(f).then((u) => u && extra.picker.empty() && extra.picker.set([u]));
       }
       if (!wrap.contains(input)) wrap.appendChild(input);
       $("updFields").appendChild(wrap);
