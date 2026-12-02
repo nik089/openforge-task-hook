@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenForge Task Hook</title>
+<style>
+  :root { --green:#5aab46; --green-d:#3f8a2f; --teal:#0f5c4f; --bg:#f2f3f5; --line:#d6d9de; --text:#222; --muted:#666; --red:#c62828; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 "Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { background:#fff; border-bottom:3px solid var(--teal); padding:14px 24px; display:flex; align-items:center; gap:16px; }
+  header h1 { margin:0; font-size:20px; color:var(--teal); }
+  header .who { margin-left:auto; color:var(--muted); font-size:14px; }
+  main { max-width:900px; margin:24px auto; padding:0 16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:20px 22px; margin-bottom:18px; }
+  .card h2 { margin:0 0 14px; font-size:17px; color:var(--teal); }
+  label { display:block; font-weight:600; font-size:13px; margin:12px 0 4px; }
+  input, textarea, select { width:100%; padding:9px 11px; font:inherit; border:1px solid var(--line); border-radius:5px; background:#fff; }
+  input:focus, textarea:focus, select:focus { outline:2px solid #9fd38f; border-color:var(--green); }
+  textarea { min-height:70px; resize:vertical; }
+  button { font:inherit; font-weight:600; border:0; border-radius:5px; padding:9px 18px; cursor:pointer; }
+  .btn { background:var(--green); color:#fff; }
+  .btn:hover { background:var(--green-d); }
+  .btn:disabled { opacity:.6; cursor:wait; }
+  .btn-light { background:#fff; color:var(--teal); border:1px solid var(--line); }
+  .btn-link { background:none; color:var(--red); padding:4px 8px; }
+  .row { display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; }
+  .row > * { flex:1; min-width:180px; }
+  .tabs { display:flex; gap:6px; margin-bottom:16px; }
+  .tabs button { background:#fff; border:1px solid var(--line); color:var(--teal); }
+  .tabs button.active { background:var(--teal); color:#fff; border-color:var(--teal); }
+  .fixed { display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 6px; }
+  .chip { background:#eef6eb; color:var(--green-d); border:1px solid #cfe7c6; border-radius:20px; padding:3px 11px; font-size:13px; }
+  .task { border:1px solid var(--line); border-radius:6px; padding:12px 14px 14px; margin-bottom:12px; background:#fafbfa; }
+  .task-head { display:flex; align-items:center; font-weight:700; color:var(--teal); }
+  .task-head .btn-link { margin-left:auto; }
+  .chk { display:flex; align-items:center; gap:8px; font-weight:400; margin-top:12px; }
+  .chk input { width:auto; }
+  .msg { padding:10px 12px; border-radius:5px; margin-top:12px; font-size:14px; white-space:pre-line; }
+  .msg.ok { background:#e8f5e3; color:#2e6b20; }
+  .msg.err { background:#fdeaea; color:var(--red); }
+  .msg.info { background:#eef3f8; color:#2b4a6b; }
+  .msg a { color:inherit; font-weight:600; }
+  .hidden { display:none !important; }
+  .up { position:relative; border:1px solid var(--line); border-radius:5px; background:#fff; padding:5px 6px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; min-height:42px; }
+  .up:focus-within { outline:2px solid #9fd38f; border-color:var(--green); }
+  .up input { border:0; outline:0 !important; flex:1; min-width:160px; padding:5px; }
+  .uchip { display:inline-flex; align-items:center; gap:6px; background:#eaf4f1; border:1px solid #c9e2da; color:#16463c; border-radius:16px; padding:3px 6px 3px 4px; font-size:14px; }
+  .uchip .av { width:20px; height:20px; border-radius:50%; background:var(--teal); color:#fff; font-size:11px; display:grid; place-items:center; font-weight:700; }
+  .uchip button { background:none; border:0; padding:0 4px; color:#555; font-size:16px; line-height:1; }
+  .uchip button:hover { color:var(--red); }
+  .ulist { position:absolute; left:0; right:0; top:100%; margin-top:4px; background:#fff; border:1px solid var(--line); border-radius:6px; box-shadow:0 6px 18px rgba(0,0,0,.1); z-index:10; max-height:240px; overflow:auto; }
+  .ulist div { padding:8px 12px; cursor:pointer; }
+  .ulist div:hover, .ulist div.act { background:#eef6eb; }
+  .ulist .none { color:var(--muted); cursor:default; }
+  .seg { display:flex; gap:8px; flex-wrap:wrap; }
+  .seg button { display:inline-flex; align-items:center; gap:8px; background:#fff; border:1px solid var(--line); color:#333; border-radius:20px; padding:6px 14px 6px 6px; font-weight:500; }
+  .seg button .av { width:24px; height:24px; border-radius:50%; background:#c9ced6; color:#fff; font-size:11px; display:grid; place-items:center; font-weight:700; }
+  .seg button.on { background:#eaf4f1; border-color:var(--teal); color:#0f3d34; box-shadow:0 0 0 1px var(--teal) inset; }
+  .seg button.on .av { background:var(--teal); }
+  .muted { color:var(--muted); font-size:13px; }
+  .xref { border:1px solid var(--line); border-radius:6px; padding:12px 14px; margin-top:12px; }
+  .xref h3 { margin:0 0 8px; font-size:15px; }
+  .xref .grp { font-size:11px; font-weight:700; color:var(--muted); letter-spacing:.04em; margin:8px 0 4px; }
+  .xref a { color:var(--teal); font-weight:600; }
+  .tag { display:inline-block; margin-left:8px; padding:1px 8px; border-radius:10px; background:#fff3cd; color:#7a5b00; font-size:12px; font-weight:600; }
+  .btn-mini { background:#fff; border:1px solid var(--line); color:var(--teal); padding:2px 8px; font-size:12px; border-radius:4px; margin-left:6px; }
+  .pend-head { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .pend { max-height:320px; overflow:auto; border:1px solid var(--line); border-radius:6px; margin-bottom:14px; }
+  .pend table { width:100%; border-collapse:collapse; font-size:14px; }
+  .pend th { position:sticky; top:0; background:#f6f8f7; text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); font-size:13px; color:var(--teal); }
+  .pend td { padding:8px 10px; border-bottom:1px solid #eef0f2; vertical-align:top; }
+  .pend tr.r { cursor:pointer; }
+  .pend tr.r:hover td { background:#f2f8f0; }
+  .pend tr.sel td { background:#e4f1df; }
+  .pend .empty { padding:14px; color:var(--muted); }
+  .badge { display:inline-block; padding:1px 8px; border-radius:10px; background:#eef3f8; color:#2b4a6b; font-size:12px; white-space:nowrap; }
+  .actions { display:flex; gap:10px; margin-top:14px; }
+  #loader { position:fixed; inset:0; background:rgba(242,243,245,.75); display:grid; place-items:center; z-index:1000; }
+  #loader .spin { width:46px; height:46px; border:5px solid #cfe7c6; border-top-color:var(--teal); border-radius:50%; animation:spin .8s linear infinite; }
+  #loader p { margin:12px 0 0; color:var(--teal); font-weight:600; text-align:center; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>OpenForge Task Hook</h1>
+  <span class="who" id="who">Logging in...</span>
+  <button class="btn-light hidden" id="logoutBtn">Logout</button>
+</header>
+
+<div id="loader"><div><div class="spin" style="margin:auto"></div><p>Loading...</p></div></div>
+<main>
+  <section class="card hidden" id="loginCard">
+    <h2>Login</h2>
+    <form id="loginForm">
+      <label for="user">Username</label>
+      <input id="user" autocomplete="username" required>
+      <label for="pass">Password</label>
+      <div class="row" style="flex-wrap:nowrap">
+        <input id="pass" type="password" autocomplete="current-password" required>
+        <button type="button" class="btn-light" id="showPass" style="flex:0 0 auto;min-width:0">Show</button>
+      </div>
+      <div class="actions"><button class="btn" id="loginBtn">Login</button></div>
+    </form>
+    <div id="loginMsg"></div>
+  </section>
+
+  <!-- APP -->
+  <section id="app" class="hidden">
+    <div class="tabs">
+      <button class="active" data-tab="create">Create tasks</button>
+      <button data-tab="update">Update task by ID</button>
+      <button data-tab="links">Check link</button>
+    </div>
+
+    <!-- CREATE -->
+    <div class="card" id="tab-create">
+      <h2 id="createTitle">Create tasks</h2>
+      <div id="projectWrap" class="hidden">
+        <label for="project">Project</label>
+        <select id="project"></select>
+      </div>
+      <p class="muted" style="margin:10px 0 4px">Filled automatically:</p>
+      <div class="fixed" id="fixedChips"></div>
+
+      <form id="createForm">
+        <div id="tasks"></div>
+        <div class="actions">
+          <button type="button" class="btn-light" id="addTask">+ Add another task</button>
+          <button class="btn" id="submitBtn">Submit to OpenForge</button>
+        </div>
+      </form>
+      <div id="createMsg"></div>
+    </div>
+
+    <!-- UPDATE -->
+    <div class="card hidden" id="tab-update">
+      <h2>Update task by ID</h2>
+      <div class="pend-head">
+        <strong>My pending tasks</strong> <span class="muted" id="pendCount"></span>
+        <button type="button" class="btn-light" id="pendRefresh" style="margin-left:auto;padding:5px 12px">Refresh</button>
+      </div>
+      <div id="pendList" class="pend"></div>
+      <form id="loadForm" class="row">
+        <div><label for="artId">Task ID</label><input id="artId" placeholder="e.g. 42820" inputmode="numeric" required></div>
+        <div style="flex:0"><button class="btn" id="loadBtn">Load</button></div>
+      </form>
+      <form id="updateForm" class="hidden">
+        <p id="artTitle" style="font-weight:700;margin:16px 0 0"></p>
+        <div id="updFields"></div>
+        <div class="actions"><button class="btn" id="saveBtn">Save changes</button></div>
+      </form>
+      <div id="updateMsg"></div>
+    </div>
+
+    <!-- CHECK LINK -->
+    <div class="card hidden" id="tab-links">
+      <h2>Check task ↔ timesheet link</h2>
+      <p class="muted" style="margin-top:-6px">Same as the video: opens the task's References → Cross references.</p>
+      <form id="linkForm" class="row">
+        <div><label for="linkId">Task ID</label><input id="linkId" placeholder="e.g. 902800" inputmode="numeric" required></div>
+        <div style="flex:0"><button class="btn" id="linkBtn">Check</button></div>
+      </form>
+      <div id="linkResult"></div>
+
+      <div class="pend-head" style="margin-top:22px">
+        <strong>Task ↔ Timesheet links</strong>
+        <input type="date" id="linkDate" style="width:auto;padding:5px 8px;margin-left:8px">
+        <select id="linkStatus" style="width:auto;padding:5px 8px"><option value="">All statuses</option></select>
+        <span class="muted" id="linkCount"></span>
+        <button type="button" class="btn-light" id="linkRefresh" style="margin-left:auto;padding:5px 12px">Refresh</button>
+      </div>
+      <div id="linkList" class="pend"></div>
+    </div>
+  </section>
+</main>
+
+<template id="taskTpl">
+  <div class="task">
+    <div class="task-head"><span class="num"></span><button type="button" class="btn-link rm">Remove</button></div>
+    <label>Summary (task name) *</label>
+    <input class="t-sum" required>
+    <label>Original Submission (description)</label>
+    <textarea class="t-desc"></textarea>
+    <label>Actual End Date</label>
+    <input type="date" class="t-end">
+    <label>Assigned By</label>
+    <div class="t-by"></div>
+  </div>
+</template>
+
+<script>
+/* ---------- Config (same as Python script) ---------- */
+const DEFAULT_USER = "";
+const DEFAULT_PASS = "";
+const ASSIGNED_BY = "shivtrivedi";
+const ASSIGNED_BY_NAME = "Shiv Trivedi";
+// Assigned By choices (only these, one at a time). First = default.
+const ASSIGNERS = [
+  { username: "shivtrivedi", name: "Shiv Trivedi" },
+  { username: "ajeetvishen", name: "Ajeet K" },
+];
+const TRACKER_NAME = "service tracker";
+const FIXED = { priority: "Medium", status: "In Progress", category: "Tech/ Dev Tasks", complexity: "Intermediate" };
+const COMPLEXITY_PREFER = ["Intermediate", "Medium"];
+const BASE = "https://openforge.gov.in";
+// Timesheet entry created automatically after each task (Technical Project tracker, same project)
+const TIMESHEET_TRACKER = "technical project";
+const TIMESHEET = {
+  "type of task": "Coding",
+  "code sub-category": "New Code",
+  "qa sub-category": "QA Documentation",
+  "ui/ ux sub-category": "UX Documentation",
+  "priority": "Medium",
+  "deployment status": "Development",
+  "nature of task": "Intermediate",
+  "status": "In Progress",
+  "reason for dependency": "NA",
+};
+// All API calls go through openforge_server.py (must be running), from any page/host
+const API_BASE = location.port === "8765" ? "" : "http://localhost:8765";
+
+/* ---------- State ---------- */
+const auth = {};
+let me = null, projects = [], tracker = null, fields = [], shivUser = null, trackerItem = "task", tsTracker = null, tsFields = [];
+const $ = (id) => document.getElementById(id);
+let loaderN = 1; // visible on first page load
+const showLoader = () => { loaderN++; $("loader").classList.remove("hidden"); };
+const hideLoader = () => { loaderN = Math.max(0, loaderN - 1); if (!loaderN) $("loader").classList.add("hidden"); };
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+
+/* ---------- API ---------- */
+// Memoized GETs: same request within CACHE_TTL is served from memory (and identical
+// in-flight requests are shared). Any POST/PUT/DELETE clears the cache, so data stays correct.
+const CACHE_TTL = 2 * 60 * 1000;
+const apiCache = new Map();
+const clearApiCache = () => apiCache.clear();
+function api(method, path, body, { fresh = false } = {}) {
+  if (method !== "GET") return apiRaw(method, path, body).finally(clearApiCache);
+  const hit = apiCache.get(path);
+  if (!fresh && hit && Date.now() - hit.t < CACHE_TTL) return hit.p;
+  const p = apiRaw("GET", path).catch((e) => { if (apiCache.get(path)?.p === p) apiCache.delete(path); throw e; });
+  apiCache.set(path, { t: Date.now(), p });
+  return p;
+}
+async function apiRaw(method, path, body) {
+  const headers = { "Content-Type": "application/json" };
+  if (auth.token) { headers["X-Auth-Token"] = auth.token; headers["X-Auth-UserId"] = auth.userId; }
+  const r = await fetch(API_BASE + "/api" + path, { method, headers, cache: "no-store", body: body ? JSON.stringify(body) : undefined });
+  const txt = await r.text();
+  let data = null; try { data = txt ? JSON.parse(txt) : null; } catch { data = txt; }
+  if (!r.ok) {
+    const m = data?.error?.message || data?.error || txt || r.statusText;
+    throw new Error(`${r.status}: ${typeof m === "string" ? m : JSON.stringify(m)}`);
+  }
+  return data;
+}
+
+function msg(el, type, text, html = false) {
+  $(el).innerHTML = "";
+  if (!text) return;
+  const d = document.createElement("div");
+  d.className = "msg " + type;
+  html ? (d.innerHTML = text) : (d.textContent = text);
+  $(el).appendChild(d);
+}
+
+/* ---------- Helpers (mirror Python) ---------- */
+const findField = (...labels) => {
+  for (const l of labels) { const f = fields.find((x) => (x.label || "").toLowerCase().startsWith(l)); if (f) return f; }
+  return null;
+};
+const options = (f) => (f?.values || []).filter((v) => !["", "none", "100"].includes(String(v.label || "").trim().toLowerCase()));
+function matchOption(f, keywords) {
+  if (!f) return null;
+  const opts = options(f), kw = keywords.map((k) => k.toLowerCase());
+  return (opts.find((v) => kw.includes(String(v.label).toLowerCase())) ||
+          opts.find((v) => kw.some((k) => String(v.label).toLowerCase().includes(k))) || null)?.id ?? null;
+}
+const userCache = {};
+async function findUser(name) {
+  name = name.trim();
+  if (name === "me") return { id: me.id, label: me.real_name || me.username };
+  const key = name.toLowerCase();
+  if (userCache[key]) return userCache[key];
+  const res = await api("GET", "/users?" + new URLSearchParams({ query: name, limit: 5 })) || [];
+  const u = res.find((x) => (x.username || "").toLowerCase() === key) || res[0];
+  if (!u) throw new Error(`User '${name}' not found`);
+  return (userCache[key] = { id: u.id, label: u.real_name || u.username });
+}
+
+/* ---------- User picker (chips + search) ---------- */
+const initials = (t) => String(t).replace(/\(.*\)/, "").trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "?";
+const userLabel = (u) => {
+  const name = u.real_name || u.display_name || u.label || u.username || String(u.id);
+  return u.username && !name.includes(`(${u.username})`) ? `${name} (${u.username})` : name;
+};
+function userPicker(host, { multi = false, initial = [] } = {}) {
+  host.innerHTML = "";
+  const box = document.createElement("div"); box.className = "up";
+  const input = document.createElement("input"); input.placeholder = "Type name or username to search...";
+  const list = document.createElement("div"); list.className = "ulist hidden";
+  box.append(input, list); host.appendChild(box);
+  let sel = initial.map((u) => ({ id: u.id, label: userLabel(u) }));
+  let timer, results = [], active = -1;
+  function render() {
+    box.querySelectorAll(".uchip").forEach((c) => c.remove());
+    for (const u of sel) {
+      const c = document.createElement("span"); c.className = "uchip";
+      c.innerHTML = `<span class="av">${esc(initials(u.label))}</span>${esc(u.label)}<button type="button" title="Remove">×</button>`;
+      c.querySelector("button").onclick = () => { sel = sel.filter((x) => x.id !== u.id); render(); input.focus(); };
+      box.insertBefore(c, input);
+    }
+    input.placeholder = sel.length && !multi ? "Type to change..." : "Type name or username to search...";
+  }
+  function pick(u) {
+    const item = { id: u.id, label: userLabel(u) };
+    sel = multi ? (sel.some((x) => x.id === u.id) ? sel : [...sel, item]) : [item];
+    input.value = ""; list.classList.add("hidden"); render();
+  }
+  function showList() {
+    list.innerHTML = results.length ? "" : `<div class="none">No users found</div>`;
+    results.forEach((u, i) => {
+      const d = document.createElement("div"); d.textContent = userLabel(u);
+      if (i === active) d.className = "act";
+      d.onmousedown = (e) => { e.preventDefault(); pick(u); };
+      list.appendChild(d);
+    });
+    list.classList.remove("hidden");
+  }
+  input.oninput = () => {
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (q.length < 2) return list.classList.add("hidden");
+    timer = setTimeout(async () => {
+      try { results = (await api("GET", "/users?" + new URLSearchParams({ query: q, limit: 8 }))) || []; }
+      catch { results = []; }
+      active = results.length ? 0 : -1; showList();
+    }, 300);
+  };
+  input.onkeydown = (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (!results.length) return; e.preventDefault();
+      active = (active + (e.key === "ArrowDown" ? 1 : -1) + results.length) % results.length; showList();
+    } else if (e.key === "Enter" && !list.classList.contains("hidden") && results[active]) {
+      e.preventDefault(); pick(results[active]);
+    } else if (e.key === "Backspace" && !input.value && sel.length) {
+      sel.pop(); render();
+    } else if (e.key === "Escape") list.classList.add("hidden");
+  };
+  input.onblur = () => setTimeout(() => list.classList.add("hidden"), 150);
+  box.onclick = (e) => { if (e.target === box) input.focus(); };
+  render();
+  return { ids: () => sel.map((u) => u.id), users: () => sel.slice(), set(u) { sel = u.map((x) => ({ id: x.id, label: userLabel(x) })); render(); } };
+}
+
+/* ---------- Assigned By: fixed choice chips (single select) ---------- */
+function assignerChips(host, selected = ASSIGNERS[0].username, extra = null) {
+  host.innerHTML = "";
+  const seg = document.createElement("div"); seg.className = "seg"; seg.setAttribute("role", "radiogroup");
+  let cur = selected;
+  const list = extra && !ASSIGNERS.some((a) => a.username === extra.username) ? [...ASSIGNERS, extra] : ASSIGNERS;
+  const btns = list.map((a) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.setAttribute("role", "radio");
+    b.innerHTML = `<span class="av">${esc(initials(a.name))}</span>${esc(a.name)} (${esc(a.username)})`;
+    b.onclick = () => { cur = a.username; paint(); };
+    seg.appendChild(b); return [a, b];
+  });
+  function paint() { btns.forEach(([a, b]) => { b.classList.toggle("on", a.username === cur); b.setAttribute("aria-checked", a.username === cur); }); }
+  host.appendChild(seg); paint();
+  return { get: () => cur, async user() {
+    const a = list.find((x) => x.username === cur);
+    return a?.id ? { id: a.id, label: a.name } : cur ? findUser(cur) : null;
+  } };
+}
+
+/* ---------- Login ----------
+   Opens straight into the dashboard when credentials are known:
+   saved (last login on this page) -> server defaults (openforge_server.py).
+   Login screen shows only after Logout or if auto login fails. */
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
+function showLogin(text) {
+  $("app").classList.add("hidden"); $("logoutBtn").classList.add("hidden"); $("who").textContent = "";
+  $("loginCard").classList.remove("hidden");
+  const saved = JSON.parse(store.get("of_creds") || "null");
+  $("user").value = saved?.u || DEFAULT_USER; $("pass").value = saved?.p || DEFAULT_PASS;
+  msg("loginMsg", text ? "err" : "", text || "");
+  $("loginBtn").focus();
+}
+async function loadDefaults() {
+  if (store.get("of_logged_out") === "1") { hideLoader(); return showLogin(); }
+  try {
+    const saved = JSON.parse(store.get("of_creds") || "null");
+    let res;
+    try { res = JSON.parse(sessionStorage.getItem("of_token") || "null"); sessionStorage.removeItem("of_token"); } catch {}
+    if (res?.token) return await enterApp(res);
+    if (saved?.u) res = await api("POST", "/tokens", { username: saved.u, password: saved.p }).catch(() => null);
+    if (!res?.token) {
+      const r = await fetch(API_BASE + "/auto-login");
+      res = await r.json().catch(() => null);
+      if (!r.ok) res = null;
+    }
+    if (!res?.token) throw new Error();
+    await enterApp(res);
+  } catch {
+    showLogin("Auto login failed. Log in here (or check USERNAME/PASSWORD in openforge_server.py).");
+  } finally { hideLoader(); }
+}
+async function enterApp(res) {
+  auth.token = res.token; auth.userId = String(res.user_id);
+  me = await api("GET", "/users/self");
+  $("who").textContent = `Logged in as ${me.real_name || me.username}`;
+  $("loginCard").classList.add("hidden"); $("app").classList.remove("hidden"); $("logoutBtn").classList.remove("hidden");
+  msg("loginMsg");
+  await loadProjects();
+  pendLoaded = false;
+  // load all tabs' data once (page stays behind the loader until done)
+  if (!$("linkDate").value) $("linkDate").value = today();
+  await Promise.allSettled([loadPending(), loadLinksList()]);
+  Object.assign(tabLoaded, { create: true, update: true, links: true });
+}
+// Logout / switch user = full page reset, so no request or data from the old session survives
+$("logoutBtn").onclick = async () => {
+  store.set("of_logged_out", "1"); store.del("of_creds");
+  $("app").classList.add("hidden"); $("who").textContent = "Logging out...";
+  // end the session on OpenForge too (token can't be used again), max 2s wait
+  if (auth.token) {
+    const tok = auth.token;
+    await Promise.race([api("DELETE", `/tokens/${tok}`).catch(() => {}), new Promise((r) => setTimeout(r, 2000))]);
+  }
+  delete auth.token; delete auth.userId; me = null;
+  location.reload();
+};
+$("showPass").onclick = () => {
+  const p = $("pass"), show = p.type === "password";
+  p.type = show ? "text" : "password"; $("showPass").textContent = show ? "Hide" : "Show";
+};
+$("loginForm").onsubmit = async (e) => {
+  e.preventDefault();
+  $("loginBtn").disabled = true; msg("loginMsg", "info", "Logging in...");
+  try {
+    const res = await api("POST", "/tokens", { username: $("user").value.trim(), password: $("pass").value });
+    if (!res?.token) throw new Error("Login failed");
+    store.set("of_creds", JSON.stringify({ u: $("user").value.trim(), p: $("pass").value }));
+    store.del("of_logged_out");
+    sessionStorage.setItem("of_token", JSON.stringify(res));   // reuse this login after the reset
+    location.reload();
+    return;
+  } catch (err) {
+    const cors = /fetch/i.test(err.message) && API_BASE;
+    msg("loginMsg", "err", cors
+      ? "Can't reach openforge_server.py.\nRun:  python openforge_server.py  (keep the window open), then click Login again."
+      : "Login failed. Check username/password.\n(" + err.message + ")");
+  } finally { $("loginBtn").disabled = false; }
+};
+loadDefaults();
+
+/* ---------- Project / tracker ---------- */
+async function loadProjects() {
+  const q = new URLSearchParams({ query: JSON.stringify({ is_member_of: true }), limit: 50 });
+  projects = await api("GET", "/projects?" + q) || [];
+  if (!projects.length) return msg("createMsg", "err", "No projects found.");
+  $("project").innerHTML = projects.map((p) => `<option value="${p.id}">${p.label}</option>`).join("");
+  $("projectWrap").classList.toggle("hidden", projects.length === 1);
+  await selectProject(projects[0].id);
+}
+$("project").onchange = (e) => selectProject(+e.target.value);
+
+async function selectProject(id) {
+  const p = projects.find((x) => x.id === id);
+  tracker = null; fields = [];
+  $("submitBtn").disabled = true;
+  try {
+    const trackers = await api("GET", `/projects/${id}/trackers?limit=50`) || [];
+    tracker = trackers.find((t) => t.label.trim().toLowerCase() === TRACKER_NAME);
+    if (!tracker) throw new Error(`'Service tracker' not found in ${p.label}`);
+    const trInfo = await api("GET", `/trackers/${tracker.id}`);
+    fields = trInfo.fields; trackerItem = trInfo.item_name || "task";
+    // timesheet tracker (Technical Project) in the same project
+    tsTracker = trackers.find((t) => t.label.trim().toLowerCase() === TIMESHEET_TRACKER) || null;
+    tsFields = tsTracker ? (await api("GET", `/trackers/${tsTracker.id}`)).fields : [];
+    $("createTitle").textContent = `${p.label} › ${tracker.label}`;
+    $("fixedChips").innerHTML = [
+      `Assigned to: ${me.real_name || me.username}`, `Priority: ${FIXED.priority}`, `Status: ${FIXED.status}`,
+      `Category: ${FIXED.category}`, `Complexity: ${FIXED.complexity}`, `Start dates: ${today()}`,
+      tsTracker ? `+ Timesheet entry in ${tsTracker.label} (linked)` : `Timesheet tracker not found`,
+    ].map((t) => `<span class="chip">${t}</span>`).join("");
+    msg("createMsg");
+    $("submitBtn").disabled = false;
+  } catch (err) { msg("createMsg", "err", err.message); }
+}
+
+/* ---------- Task rows ---------- */
+function addTask() {
+  const node = $("taskTpl").content.firstElementChild.cloneNode(true);
+  node._by = assignerChips(node.querySelector(".t-by"));
+  node.querySelector(".t-end").value = today();   // default today, editable
+  node.querySelector(".rm").onclick = () => { node.remove(); renumber(); };
+  $("tasks").appendChild(node); renumber();
+  node.querySelector(".t-sum").focus();
+}
+function renumber() {
+  const rows = [...$("tasks").children];
+  rows.forEach((r, i) => {
+    r.querySelector(".num").textContent = `Task ${i + 1}`;
+    r.querySelector(".rm").classList.toggle("hidden", rows.length === 1);
+  });
+}
+$("addTask").onclick = addTask;
+
+/* ---------- Timesheet entry (Technical Project), linked to the task ---------- */
+async function createTimesheet(taskId, title, desc, byUsername, endDate) {
+  if (!tsTracker) throw new Error("Technical Project tracker not found");
+  const d = today();
+  const ff = (pre) => tsFields.find((x) => (x.label || "").toLowerCase().startsWith(pre));
+  const optByLabel = (f, label) => (f?.values || []).find((v) => String(v.label).toLowerCase() === String(label).toLowerCase());
+  const vals = [], done = new Set();
+  const put = (f, v) => { if (f) { vals.push({ field_id: f.field_id, ...v }); done.add(f); } };
+
+  put(ff("task title"), { value: title });
+  const body = `Linked task: ${trackerItem} #${taskId}\n\n${desc || title}`;
+  put(ff("task description"), { value: { content: body, format: "text" } });
+  for (const pre of ["planned start date", "planned due date", "actual start date"]) put(ff(pre), { value: d });
+  put(ff("actual completion date") || ff("actual end date"), { value: endDate || d });
+
+  // people: option labels are usernames
+  const byF = ff("assigned by"), toF = ff("assigned to");
+  const byOpt = optByLabel(byF, byUsername), toOpt = optByLabel(toF, me.username);
+  if (byF) put(byF, { bind_value_ids: [byOpt ? byOpt.id : (await findUser(byUsername)).id] });
+  if (toF) put(toF, { bind_value_ids: [toOpt ? toOpt.id : me.id] });
+
+  // fixed dropdown / text values
+  for (const [pre, want] of Object.entries(TIMESHEET)) {
+    const f = ff(pre); if (!f || done.has(f)) continue;
+    if (["sb", "msb", "rb", "cb"].includes(f.type)) {
+      const o = optByLabel(f, want) || (f.values || []).find((v) => String(v.label).toLowerCase().includes(want.toLowerCase()));
+      if (o) put(f, { bind_value_ids: [o.id] });
+    } else put(f, { value: want });
+  }
+  // any other mandatory field: first option / today / NA
+  for (const f of tsFields) {
+    if (done.has(f) || !f.required) continue;
+    if (["sb", "msb", "rb", "cb"].includes(f.type)) { const o = options(f)[0]; if (o) put(f, { bind_value_ids: [o.id] }); }
+    else if (f.type === "date") put(f, { value: d });
+    else if (["string", "text"].includes(f.type)) put(f, { value: "NA" });
+  }
+  return api("POST", "/artifacts", { tracker: { id: tsTracker.id }, values: vals });
+}
+
+/* ---------- Check link (task -> Cross references) ---------- */
+async function getCrossRefs(id, fresh = false) {
+  const art = await api("GET", `/artifacts/${id}`, null, { fresh });
+  const refs = (art.values || []).filter((v) => v.type === "cross").flatMap((v) => v.value || []);
+  return { art, refs: refs.map((r) => ({ ref: r.ref || r.label || "", url: r.url || "", dir: r.direction || "" })) };
+}
+/* ---------- Timesheet status sync (task status -> linked timesheet status) ---------- */
+const trFieldsCache = {};
+async function trackerFields(tid) { return trFieldsCache[tid] ||= (await api("GET", `/trackers/${tid}`)).fields || []; }
+const statusFieldOf = (flds) => flds.find((x) => (x.label || "").trim().toLowerCase().startsWith("status"));
+function statusOf(art, flds) {
+  const f = statusFieldOf(flds);
+  const v = f && (art.values || []).find((x) => x.field_id === f.field_id);
+  return v?.values?.[0]?.label || art.status || "";
+}
+function sameStatus(a, b) {
+  a = String(a || "").trim().toLowerCase(); b = String(b || "").trim().toLowerCase();
+  return a === b || (!!a && !!b && (a.includes(b) || b.includes(a))) || (DONE_STATUSES.includes(a) && DONE_STATUSES.includes(b));
+}
+const tsIdsFromRefs = (refs) => [...new Set(refs.filter((r) => /technical_project|timesheet/i.test(r.ref || ""))
+  .map((r) => ((r.ref || "").match(/#(\d+)/) || [])[1]).filter(Boolean))];
+async function syncTimesheetStatus(taskId, label) {
+  const { refs } = await getCrossRefs(taskId);
+  const out = [], want = String(label).trim().toLowerCase();
+  for (const id of tsIdsFromRefs(refs)) {
+    try {
+      const ts = await api("GET", `/artifacts/${id}`);
+      const f = statusFieldOf(await trackerFields(ts.tracker.id));
+      if (!f) throw new Error("Status field not found");
+      const opts = options(f), lc = (o) => String(o.label).trim().toLowerCase();
+      const o = opts.find((v) => lc(v) === want) ||
+                opts.find((v) => lc(v).includes(want) || want.includes(lc(v))) ||
+                (DONE_STATUSES.includes(want) ? opts.find((v) => DONE_STATUSES.includes(lc(v))) : null);
+      if (!o) throw new Error(`no '${label}' option`);
+      const cur = (ts.values || []).find((x) => x.field_id === f.field_id)?.values?.[0]?.id;
+      if (cur !== o.id) await api("PUT", `/artifacts/${id}`, { values: [{ field_id: f.field_id, bind_value_ids: [o.id] }] });
+      out.push(`✔ Timesheet <a href="${BASE}/plugins/tracker/?aid=${id}" target="_blank">#${id}</a> status → ${esc(o.label)}`);
+    } catch (err) { out.push(`✘ Timesheet #${id}: ${esc(err.message)}`); }
+  }
+  return out.length ? out : ["(No linked timesheet found)"];
+}
+
+function openLinkTab(id) {
+  document.querySelector('.tabs button[data-tab="links"]').click();
+  $("linkId").value = id; $("linkForm").requestSubmit();
+}
+$("linkForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const id = $("linkId").value.trim().replace(/^#/, "");
+  if (!/^\d+$/.test(id)) return msg("linkResult", "err", "Invalid ID");
+  msg("linkResult", "info", "Checking...");
+  try {
+    const { art, refs } = await getCrossRefs(id, true);
+    const abs = (u) => (u.startsWith("http") ? u : BASE + u);
+    const ts = refs.filter((r) => /technical_project|non_technical|timesheet/i.test(r.ref));
+    const inRefs = refs.filter((r) => r.dir !== "out"), outRefs = refs.filter((r) => r.dir === "out");
+    const taskSt = statusOf(art, await trackerFields(art.tracker.id));
+    const tsSt = {};
+    await Promise.all(tsIdsFromRefs(ts).map((tid) => api("GET", `/artifacts/${tid}`)
+      .then(async (t) => (tsSt[tid] = statusOf(t, await trackerFields(t.tracker.id)))).catch(() => (tsSt[tid] = "?"))));
+    const row = (r) => { const id = (r.ref.match(/#(\d+)/) || [])[1]; const url = id ? `${BASE}/plugins/tracker/?aid=${id}` : abs(r.url);
+      const stB = ts.includes(r) && id ? ` <span class="badge" style="${sameStatus(tsSt[id], taskSt) ? "" : "background:#fdeaea;color:var(--red)"}">${esc(tsSt[id] || "")}</span>` : "";
+      return `<div>🔗 <a href="${esc(url)}" target="_blank">${esc(r.ref)}</a>${ts.includes(r) ? '<span class="tag">Your timesheet entry</span>' : ""}${stB}<br><span class="muted">${esc(url)}</span></div>`; };
+    $("linkResult").innerHTML =
+      `<div class="msg ${ts.length ? "ok" : "err"}">${ts.length
+        ? `✔ Linked. Task #${esc(id)} is referenced by ${ts.map((r) => esc(r.ref)).join(", ")}.`
+        : `✘ No timesheet link found for task #${esc(id)}.`}</div>` +
+      `<div class="xref"><h3><a href="${BASE}/plugins/tracker/?aid=${esc(id)}" target="_blank">#${esc(id)}</a> ${esc(art.title || "")} <span class="badge">${esc(taskSt)}</span></h3>` +
+      `<div class="muted">References → Cross references</div>` +
+      (inRefs.length ? `<div class="grp">REFERENCED BY</div>${inRefs.map(row).join("")}` : "") +
+      (outRefs.length ? `<div class="grp">REFERENCES</div>${outRefs.map(row).join("")}` : "") +
+      (!refs.length ? `<div class="muted" style="margin-top:6px">No cross references.</div>` : "") + `</div>`;
+  } catch (err) { msg("linkResult", "err", `Task #${id} not found / no access. (${err.message})`); }
+};
+
+/* ---------- Task <-> Timesheet listing (my tasks created on a date) ---------- */
+let linksLoading = false, linksP = null;
+const loadLinksList = () => (linksP ||= _loadLinksList().finally(() => (linksP = null)));
+async function _loadLinksList() {
+  if (linksLoading) return; linksLoading = true;
+  const day = $("linkDate").value || today();
+  $("linkList").innerHTML = `<div class="empty">Loading...</div>`; $("linkCount").textContent = "";
+  try {
+    for (let i = 0; i < 80 && (!tracker || !me || !fields.length); i++) await new Promise((r) => setTimeout(r, 250));
+    const fTo = findField("assigned to"), fDesc = findField("original submission", "description");
+    const rows = [];
+    for (let offset = 0; offset < 3000; offset += 100) {
+      const params = { values: "all", limit: 100, offset, order: "desc" };
+      if (fTo) params.query = JSON.stringify({ [fTo.field_id]: { operator: "contains", value: [me.id] } });
+      const page = await api("GET", `/trackers/${tracker.id}/artifacts?${new URLSearchParams(params)}`) || [];
+      rows.push(...page);
+      if (page.length < 100) break;
+    }
+    const dayList = rows.filter((a) => String(a.submitted_on || "").startsWith(day)).sort((x, y) => y.id - x.id);
+    // status filter: options = statuses present on this day
+    const stSel = $("linkStatus"), stWant = stSel.value;
+    const stList = [...new Set(dayList.map((a) => statusOf(a, fields)).filter(Boolean))].sort();
+    stSel.innerHTML = `<option value="">All statuses</option>` + stList.map((t) => `<option>${esc(t)}</option>`).join("");
+    stSel.value = stList.includes(stWant) ? stWant : "";
+    const list = stSel.value ? dayList.filter((a) => statusOf(a, fields) === stSel.value) : dayList;
+    const refsOf = (a) => (a.values || []).filter((v) => v.type === "cross").flatMap((v) => v.value || []);
+    // fetch current (fresh) status of every linked timesheet
+    const tsStatus = {};
+    const fetchTs = (id) => api("GET", `/artifacts/${id}`).then(async (t) => (tsStatus[id] = statusOf(t, await trackerFields(t.tracker.id))))
+      .catch(() => (tsStatus[id] = "?"));
+    await Promise.all([...new Set(list.flatMap((a) => tsIdsFromRefs(refsOf(a))))].map(fetchTs));
+    // timesheet status differs from task status -> update timesheet to match the task
+    await Promise.all(list.map(async (a) => {
+      const st = statusOf(a, fields), ids = tsIdsFromRefs(refsOf(a));
+      if (!st || ids.every((id) => sameStatus(tsStatus[id], st))) return;
+      await syncTimesheetStatus(a.id, st).catch(() => {});
+      await Promise.all(ids.map(fetchTs));
+    }));
+    let linked = 0;
+    const html = list.map((a) => {
+      const ts = refsOf(a).filter((r) => /technical_project/i.test(r.ref || ""));
+      if (ts.length) linked++;
+      const taskSt = statusOf(a, fields);
+      const taskUrl = `${BASE}/plugins/tracker/?aid=${a.id}`;
+      let mismatch = false;
+      const tsCell = ts.length
+        ? ts.map((r) => { const id = (r.ref.match(/#(\d+)/) || [])[1]; const url = `${BASE}/plugins/tracker/?aid=${id}`;
+            const st = tsStatus[id] || "", same = sameStatus(st, taskSt);
+            if (!same) mismatch = true;
+            return `<div>✔ <a href="${esc(url)}" target="_blank">${esc(r.ref)}</a> <span class="badge" style="${same ? "" : "background:#fdeaea;color:var(--red)"}">${esc(st)}</span><br><span class="muted">${esc(url)}</span></div>`; }).join("") +
+          (mismatch ? `<button type="button" class="btn-mini" data-sync="${a.id}" data-st="${esc(taskSt)}">Sync status</button>` : "")
+        : `<span style="color:var(--red)">✘ Not linked</span> <button type="button" class="btn-mini" data-mk="${a.id}">Create timesheet</button>`;
+      return `<tr><td><a href="${taskUrl}" target="_blank">#${a.id}</a><br><span class="muted">${esc(taskUrl)}</span></td>` +
+             `<td>${esc(a.title || "")}</td><td><span class="badge">${esc(taskSt)}</span></td><td>${tsCell}</td></tr>`;
+    }).join("");
+    $("linkCount").textContent = `(${linked}/${list.length} linked)`;
+    $("linkList").innerHTML = list.length
+      ? `<table><thead><tr><th>Task (URL)</th><th>Summary</th><th>Task status</th><th>Timesheet entry (URL) / status</th></tr></thead><tbody>${html}</tbody></table>`
+      : `<div class="empty">No ${stSel.value ? `'${esc(stSel.value)}' ` : ""}tasks created on ${esc(day)}.</div>`;
+    $("linkList").querySelectorAll("[data-mk]").forEach((b) => b.onclick = async () => {
+      b.disabled = true; b.textContent = "Creating...";
+      try {
+        const a = list.find((x) => String(x.id) === b.dataset.mk);
+        const v = fDesc && (a.values || []).find((x) => x.field_id === fDesc.field_id);
+        const byV = (a.values || []).find((x) => (x.label || "").toLowerCase().startsWith("assigned by"));
+        const byUser = byV?.values?.[0]?.username || ASSIGNERS[0].username;
+        await createTimesheet(a.id, a.title, (v && textOf(v).content) || a.title, byUser);
+      } catch (err) { b.textContent = "Failed: " + err.message; return; }
+      linksLoading = false; loadLinksList();
+    });
+    $("linkList").querySelectorAll("[data-sync]").forEach((b) => b.onclick = async () => {
+      b.disabled = true; b.textContent = "Syncing...";
+      const res = await syncTimesheetStatus(b.dataset.sync, b.dataset.st).catch((err) => ["✘ " + err.message]);
+      if (res.some((x) => x.startsWith("✘"))) { b.textContent = "Failed"; b.title = res.join("\n").replace(/<[^>]+>/g, ""); return; }
+      linksLoading = false; loadLinksList();
+    });
+  } catch (err) {
+    $("linkList").innerHTML = `<div class="empty">Couldn't load: ${esc(err.message)}</div>`;
+  } finally { linksLoading = false; }
+}
+$("linkRefresh").onclick = () => { clearApiCache(); showLoader(); loadLinksList().finally(hideLoader); };
+$("linkDate").onchange = () => { showLoader(); loadLinksList().finally(hideLoader); };
+$("linkStatus").onchange = () => { showLoader(); loadLinksList().finally(hideLoader); };
+
+/* ---------- Create ---------- */
+$("createForm").onsubmit = async (e) => {
+  e.preventDefault();
+  if (!tracker) return;
+  const rows = [...$("tasks").children];
+  $("submitBtn").disabled = true; msg("createMsg", "info", "Submitting...");
+  const d = today(), out = [];
+  const f = {
+    sum: findField("summary"), desc: findField("original submission", "description"),
+    by: findField("assigned by"), to: findField("assigned to"),
+    pstart: findField("planned start date"), astart: findField("actual start date"),
+    aend: findField("actual end date", "actual completion date"),
+    prio: findField("priority"), status: findField("status"), cat: findField("category"), cx: findField("complexity"),
+  };
+  const handled = new Set(Object.values(f).filter(Boolean));
+  let failed = false;
+  try {
+    for (const row of rows) {
+      const name = row.querySelector(".t-sum").value.trim();
+      const desc = row.querySelector(".t-desc").value.trim();
+      const endDate = row.querySelector(".t-end").value || d;
+      if (!name) continue;
+      try {
+        const by = await row._by.user();
+        if (!by) throw new Error("Select Assigned By");
+        const vals = [{ field_id: f.sum.field_id, value: name }];
+        if (f.desc && desc) vals.push({ field_id: f.desc.field_id, value: { content: desc, format: "text" } });
+        if (f.by) vals.push({ field_id: f.by.field_id, bind_value_ids: [by.id] });
+        if (f.to) vals.push({ field_id: f.to.field_id, bind_value_ids: [me.id] });
+        for (const x of [f.pstart, f.astart]) if (x) vals.push({ field_id: x.field_id, value: d });
+        if (f.aend) vals.push({ field_id: f.aend.field_id, value: endDate });
+        for (const [x, kw] of [[f.prio, [FIXED.priority]], [f.status, ["progress"]], [f.cat, [FIXED.category]], [f.cx, COMPLEXITY_PREFER]]) {
+          // never leave a required dropdown empty: fall back to its first option
+          const oid = matchOption(x, kw) ?? (x?.required ? options(x)[0]?.id : null);
+          if (oid != null) vals.push({ field_id: x.field_id, bind_value_ids: [oid] });
+        }
+        for (const x of fields) {
+          if (handled.has(x) || !x.required) continue;
+          if (["sb", "msb", "rb", "cb"].includes(x.type)) {
+            const oid = matchOption(x, COMPLEXITY_PREFER) ?? options(x)[0]?.id;
+            if (oid != null) vals.push({ field_id: x.field_id, bind_value_ids: [oid] });
+          } else if (x.type === "date") vals.push({ field_id: x.field_id, value: d });
+        }
+        const art = await api("POST", "/artifacts", { tracker: { id: tracker.id }, values: vals });
+        let line = `✔ Task <a href="${BASE}/plugins/tracker/?aid=${art.id}" target="_blank">#${art.id}</a> ${esc(name)} (By: ${esc(by.label)})`;
+        try {
+          const ts = await createTimesheet(art.id, name, desc, row._by.get(), endDate);
+          line += ` → Timesheet <a href="${BASE}/plugins/tracker/?aid=${ts.id}" target="_blank">#${ts.id}</a>`;
+          try {
+            const { refs } = await getCrossRefs(art.id);
+            line += refs.some((r) => r.ref.includes(`#${ts.id}`)) ? " ✔ link verified" : " (link not visible yet)";
+          } catch { line += " (couldn't verify link)"; }
+          line += `<button type="button" class="btn-mini" data-check="${art.id}">Check link</button>`;
+        } catch (err) { failed = true; line += ` → ✘ Timesheet not created: ${esc(err.message)}`; }
+        out.push(line);
+        row.remove();
+      } catch (err) { failed = true; out.push(`✘ ${esc(name)}: ${esc(err.message)}`); }
+    }
+  } catch (err) { failed = true; out.push("✘ " + esc(err.message)); }
+  if (!$("tasks").children.length) addTask(); else renumber();
+  msg("createMsg", failed ? "err" : "ok", out.join("<br>") || "No tasks entered.", true);
+  if (out.length) { loadPending(); loadLinksList(); }   // keep other tabs up to date (background)
+  $("createMsg").querySelectorAll("[data-check]").forEach((b) => b.onclick = () => openLinkTab(b.dataset.check));
+  $("submitBtn").disabled = false;
+};
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+/* ---------- Tabs (loader until the tab's data is loaded, then show) ---------- */
+const waitReady = async () => { for (let i = 0; i < 80 && (!tracker || !me || !fields.length); i++) await new Promise((r) => setTimeout(r, 250)); };
+const TAB_LOAD = {
+  create: waitReady,
+  update: () => loadPending(),
+  links: () => { if (!$("linkDate").value) $("linkDate").value = today(); return loadLinksList(); },
+};
+let tabSeq = 0;
+const tabLoaded = {};
+document.querySelectorAll(".tabs button").forEach((b) => b.onclick = async () => {
+  const seq = ++tabSeq, tab = b.dataset.tab;
+  document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("active", x === b));
+  for (const t of ["create", "update", "links"]) $("tab-" + t).classList.add("hidden");
+  if (tabLoaded[tab]) return $("tab-" + tab).classList.remove("hidden");   // already loaded: just switch, no reload
+  showLoader();
+  try { await TAB_LOAD[tab](); tabLoaded[tab] = true; } catch {} finally {
+    hideLoader();
+    if (seq === tabSeq) $("tab-" + tab).classList.remove("hidden");   // only the last-clicked tab is shown
+  }
+});
+
+/* ---------- My pending tasks (Service tracker, assigned to me, not closed) ---------- */
+const DONE_STATUSES = ["closed", "done", "completed", "resolved", "cancelled", "rejected"]; // exact status names that are NOT pending
+let pendLoading = false, pendLoaded = false, pendP = null;
+const loadPending = () => (pendP ||= _loadPending().finally(() => (pendP = null)));
+async function _loadPending() {
+  if (pendLoading) return;
+  pendLoading = true;
+  $("pendList").innerHTML = `<div class="empty">Loading pending tasks...</div>`; $("pendCount").textContent = "";
+  // wait until login + Service tracker are ready (max ~20s)
+  for (let i = 0; i < 80 && (!tracker || !me || !fields.length); i++) await new Promise((r) => setTimeout(r, 250));
+  if (!tracker || !me) { pendLoading = false; $("pendList").innerHTML = `<div class="empty">Couldn't load pending tasks. Click Refresh.</div>`; return; }
+  try {
+    const fTo = findField("assigned to"), fBy = findField("assigned by"), fSt = findField("status"),
+          fStart = findField("planned start date");
+    // ask OpenForge only for tasks assigned to me (fast); fall back to scanning all if unsupported
+    async function fetchAll(mineOnly) {
+      const out = [];
+      for (let offset = 0; offset < 5000; offset += 100) {
+        const params = { values: "all", limit: 100, offset, order: "desc" };
+        if (mineOnly && fTo) params.query = JSON.stringify({ [fTo.field_id]: { operator: "contains", value: [me.id] } });
+        const page = await api("GET", `/trackers/${tracker.id}/artifacts?${new URLSearchParams(params)}`) || [];
+        out.push(...page);
+        if (page.length < 100) break;
+      }
+      return out;
+    }
+    let all;
+    try { all = await fetchAll(true); } catch { all = await fetchAll(false); }
+    const val = (a, f) => f && (a.values || []).find((v) => v.field_id === f.field_id);
+    // only this month: 1st .. last day (28/29/30/31)
+    const t0 = today(), monthStart = t0.slice(0, 8) + "01";
+    const [yy, mm] = t0.split("-").map(Number);
+    const monthEnd = `${t0.slice(0, 8)}${String(new Date(yy, mm, 0).getDate()).padStart(2, "0")}`;
+    const taskDate = (a) => String(val(a, fStart)?.value || a.submitted_on || "").slice(0, 10);
+    const mine = all.filter((a) => {
+      const to = val(a, fTo);
+      if (!(to?.values || []).some((u) => u.id === me.id)) return false;
+      const st = (val(a, fSt)?.values?.[0]?.label || a.status || "").toLowerCase();
+      if (DONE_STATUSES.includes(st.trim())) return false;          // hide Done / Closed
+      const d = taskDate(a);
+      return d >= monthStart && d <= monthEnd;                       // this month only
+    }).sort((x, y) => y.id - x.id);
+    const monthName = new Date(yy, mm - 1, 1).toLocaleString("en-IN", { month: "short", year: "numeric" });
+    $("pendCount").textContent = `(${mine.length}) · ${monthStart.slice(8)}–${monthEnd.slice(8)} ${monthName}`;
+    if (!mine.length) { $("pendList").innerHTML = `<div class="empty">No pending tasks this month. Search any task by ID below.</div>`; pendLoaded = true; return; }
+    $("pendList").innerHTML = `<table><thead><tr><th>ID</th><th>Summary</th><th>Status</th><th>Assigned By</th><th>Start</th></tr></thead><tbody>` +
+      mine.map((a) => {
+        const st = val(a, fSt)?.values?.[0]?.label || a.status || "";
+        const by = (val(a, fBy)?.values || []).map((u) => String(u.display_name || u.label || "").replace(/\s*\([^)]*\)\s*$/, "")).join(", ");
+        return `<tr class="r" data-id="${a.id}"><td>#${a.id}</td><td>${esc(a.title || "")}</td>` +
+               `<td><span class="badge">${esc(st)}</span></td><td>${esc(by)}</td><td>${esc(val(a, fStart)?.value?.slice?.(0, 10) || "")}</td></tr>`;
+      }).join("") + `</tbody></table>`;
+    $("pendList").querySelectorAll("tr.r").forEach((tr) => tr.onclick = () => {
+      $("pendList").querySelectorAll("tr.sel").forEach((x) => x.classList.remove("sel"));
+      tr.classList.add("sel");
+      $("artId").value = tr.dataset.id; $("loadForm").requestSubmit();
+    });
+    pendLoaded = true;
+  } catch (err) {
+    $("pendList").innerHTML = `<div class="empty">Couldn't load pending tasks: ${esc(err.message)}</div>`;
+  } finally { pendLoading = false; }
+}
+$("pendRefresh").onclick = () => { clearApiCache(); showLoader(); loadPending().finally(hideLoader); };
+
+/* ---------- Update (fields prefilled with current values) ---------- */
+const UPDATABLE = [
+  ["Summary", "summary", "text"], ["Original Submission", "original submission", "area"],
+  ["Status", "status", "list"], ["Category", "category", "list"],
+  ["Assigned By", "assigned by", "user"], ["Assigned to", "assigned to", "user"],
+  ["Actual End Date", "actual end date", "date"],
+];
+let upd = null;
+
+function rawVal(art, fid) { return (art.values || []).find((x) => x.field_id === fid) || null; }
+function textOf(v) {
+  if (!v) return { content: "", format: "text" };
+  const fmt = v.format || "text";
+  const content = v.commonmark_source ?? (typeof v.value === "object" && v.value ? v.value.content : v.value) ?? "";
+  return { content: String(content), format: v.commonmark_source != null ? "commonmark" : fmt };
+}
+const userKey = (u) => u.username || (/\(([^)]+)\)\s*$/.exec(u.display_name || u.label || "") || [])[1] || u.display_name || "";
+
+$("loadForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const id = $("artId").value.trim().replace(/^#/, "");
+  $("updateForm").classList.add("hidden"); msg("updateMsg", "info", "Loading...");
+  try {
+    if (!/^\d+$/.test(id)) throw new Error("Invalid ID");
+    const art = await api("GET", `/artifacts/${id}`, null, { fresh: true });
+    const flds = (await api("GET", `/trackers/${art.tracker.id}`)).fields;
+    const ff = (pre) => flds.find((x) => (x.label || "").toLowerCase().startsWith(pre));
+    upd = { id, items: [] };
+    $("artTitle").textContent = `#${id}: ${art.title || ""}`;
+    $("updFields").innerHTML = "";
+    for (let [label, pre, kind] of UPDATABLE) {
+      const f = ff(pre); if (!f) continue;
+      const v = rawVal(art, f.field_id);
+      const wrap = document.createElement("div");
+      wrap.innerHTML = `<label>${label}</label>`;
+      let input, orig, extra = {};
+      if (kind === "text") {
+        input = document.createElement("input");
+        input.value = orig = String(v?.value ?? art.title ?? "");
+      } else if (kind === "area") {
+        input = document.createElement("textarea");
+        const t = textOf(v); input.value = orig = t.content; extra.format = t.format;
+      } else if (kind === "date") {
+        input = document.createElement("input"); input.type = "date";
+        orig = String(v?.value || "").slice(0, 10);
+        input.value = orig || today();   // saved date, else today
+      } else if (kind === "list") {
+        input = document.createElement("select");
+        const curIds = (v?.values || []).map((x) => String(x.id));
+        const opts = options(f);
+        input.innerHTML = `<option value="">None</option>` +
+          opts.map((o) => `<option value="${o.id}">${esc(o.label)}</option>`).join("");
+        // keep current value even if it's filtered out of options
+        if (curIds[0] && !opts.some((o) => String(o.id) === curIds[0])) {
+          const cur = v.values[0];
+          input.insertAdjacentHTML("beforeend", `<option value="${cur.id}">${esc(cur.label || cur.id)}</option>`);
+        }
+        input.value = orig = curIds[0] || "";
+      } else if (label === "Assigned By") {
+        input = document.createElement("div");
+        const cur = (v?.values || [])[0];
+        const curKey = cur ? String(userKey(cur)).toLowerCase() : "";
+        const known = ASSIGNERS.find((a) => a.username === curKey);
+        const other = cur && !known
+          ? { username: curKey || String(cur.id), id: cur.id,
+              name: String(cur.real_name || cur.display_name || cur.label || curKey).replace(/\s*\([^)]*\)\s*$/, "") }
+          : null;
+        extra.chips = assignerChips(input, known ? known.username : other ? other.username : null, other);
+        orig = known ? known.username : other ? other.username : "";
+        kind = "by";
+      } else {
+        input = document.createElement("div");
+        wrap.appendChild(input);
+        const cur = (v?.values || []).map((x) => ({ id: x.id, display_name: x.display_name || x.label, username: x.username }));
+        extra.picker = userPicker(input, { multi: label === "Assigned to", initial: cur });
+        orig = cur.map((x) => x.id).sort().join(",");
+      }
+      if (!wrap.contains(input)) wrap.appendChild(input);
+      $("updFields").appendChild(wrap);
+      upd.items.push({ label, kind, f, input, orig, ...extra });
+    }
+    $("updateForm").classList.remove("hidden"); msg("updateMsg");
+  } catch (err) { msg("updateMsg", "err", `Task #${id} not found / no access. (${err.message})`); }
+};
+
+$("updateForm").onsubmit = async (e) => {
+  e.preventDefault();
+  $("saveBtn").disabled = true; msg("updateMsg", "info", "Saving...");
+  try {
+    const changes = [];
+    for (const it of upd.items) {
+      const val = it.kind === "by" ? (it.chips.get() || "")
+                : it.kind === "user" ? it.picker.ids().slice().sort().join(",")
+                : it.kind === "area" ? it.input.value : it.input.value.trim();
+      if (val === it.orig) continue;                       // unchanged -> skip
+      if (it.kind === "text") {
+        if (!val) throw new Error("Summary can't be empty");
+        changes.push({ field_id: it.f.field_id, value: val });
+      } else if (it.kind === "area") {
+        changes.push({ field_id: it.f.field_id, value: { content: val, format: it.format === "html" ? "html" : it.format } });
+      } else if (it.kind === "by") {
+        changes.push({ field_id: it.f.field_id, bind_value_ids: [(await it.chips.user()).id] });
+      } else if (it.kind === "date") {
+        if (!val) throw new Error("Actual End Date can't be empty");
+        changes.push({ field_id: it.f.field_id, value: val });
+      } else if (it.kind === "list") {
+        changes.push({ field_id: it.f.field_id, bind_value_ids: val ? [+val] : [] });
+      } else {
+        const ids = it.picker.ids();
+        if (!ids.length) throw new Error(`${it.label} can't be empty`);
+        changes.push({ field_id: it.f.field_id, bind_value_ids: ids });
+      }
+    }
+    if (!changes.length) { msg("updateMsg", "info", "No changes."); return; }
+    await api("PUT", `/artifacts/${upd.id}`, { values: changes });
+    const okMsg = `✔ <a href="${BASE}/plugins/tracker/?aid=${upd.id}" target="_blank">#${upd.id}</a> updated.`;
+    // status changed -> update the linked timesheet entry's status too
+    let tsLines = [];
+    const stIt = upd.items.find((it) => it.label === "Status" && changes.some((c) => c.field_id === it.f.field_id));
+    const newSt = stIt?.input.selectedOptions[0]?.text || "";
+    if (newSt && newSt !== "None") {
+      msg("updateMsg", "info", "Updating linked timesheet status...");
+      tsLines = await syncTimesheetStatus(upd.id, newSt).catch((err) => ["✘ Timesheet sync: " + esc(err.message)]);
+    }
+    // reset: only Task ID + Load stay visible
+    $("updateForm").classList.add("hidden"); $("updFields").innerHTML = ""; $("artId").value = ""; upd = null;
+    const bad = tsLines.some((x) => x.startsWith("✘"));
+    msg("updateMsg", bad ? "err" : "ok", okMsg + " Updated successfully." + (tsLines.length ? "<br>" + tsLines.join("<br>") : ""), true);
+    loadPending();
+  } catch (err) { msg("updateMsg", "err", err.message); }
+  finally { $("saveBtn").disabled = false; }
+};
+
+addTask();
+</script>
+</body>
+</html>
