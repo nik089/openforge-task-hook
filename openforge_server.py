@@ -14,7 +14,7 @@ import http.server, json, os, urllib.request, urllib.error, webbrowser
 BASE = "https://openforge.gov.in"
 PORT = 8765
 USERNAME = ""
-PASSWORD = "@"
+PASSWORD = ""
 HERE = os.path.dirname(os.path.abspath(__file__))
 FWD_HEADERS = ("Content-Type", "X-Auth-Token", "X-Auth-UserId")
 
